@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, type ReactNode } from "react";
+import { Suspense, use, useEffect, useState, type ReactNode } from "react";
 import StatusBadge from "@/components/status-badge";
-import { useTickets } from "@/components/tickets-provider";
+import type { Ticket } from "@/lib/tickets";
 
 type TicketPageProps = {
   params: Promise<{ id: string }>;
 };
+
+type LoadState = "loading" | "ready" | "not-found" | "error";
 
 export default function TicketPage({ params }: TicketPageProps) {
   return (
@@ -19,10 +21,78 @@ export default function TicketPage({ params }: TicketPageProps) {
 
 function TicketDetails({ params }: TicketPageProps) {
   const { id } = use(params);
-  const { tickets } = useTickets();
-  const ticket = tickets.find((item) => String(item.id) === id);
+  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
 
-  if (!ticket) {
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadTicket() {
+      setLoadState("loading");
+      setTicket(null);
+
+      try {
+        const response = await fetch(`/api/tickets/${id}`, {
+          cache: "no-store",
+        });
+
+        if (response.status === 404) {
+          if (!cancelled) {
+            setLoadState("not-found");
+          }
+          return;
+        }
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(data?.error || "Could not load ticket.");
+        }
+
+        if (!cancelled) {
+          if (data?.ticket) {
+            setTicket(data.ticket);
+            setLoadState("ready");
+          } else {
+            setLoadState("error");
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load ticket:", error);
+        if (!cancelled) {
+          setLoadState("error");
+        }
+      }
+    }
+
+    loadTicket();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (loadState === "loading") {
+    return (
+      <TicketShell>
+        <div className="mt-6 rounded-lg border border-neutral-200 bg-white px-6 py-8 text-center text-sm text-neutral-600">
+          Loading ticket...
+        </div>
+      </TicketShell>
+    );
+  }
+
+  if (loadState === "error") {
+    return (
+      <TicketShell>
+        <div className="mt-6 rounded-lg border border-neutral-200 bg-white px-6 py-8 text-center text-sm text-red-600">
+          Could not load ticket. Please refresh and try again.
+        </div>
+      </TicketShell>
+    );
+  }
+
+  if (loadState === "not-found" || !ticket) {
     return (
       <TicketShell>
         <div className="mt-6 rounded-lg border border-neutral-200 bg-white px-6 py-8 text-center">

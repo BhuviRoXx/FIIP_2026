@@ -3,33 +3,64 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { useTickets } from "@/components/tickets-provider";
 import type { TicketPriority } from "@/lib/tickets";
 
 const priorities: TicketPriority[] = ["Low", "Medium", "High"];
 
 export default function NewTicketPage() {
   const router = useRouter();
-  const { addTicket } = useTickets();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("Medium");
   const [titleError, setTitleError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitError("");
 
     if (title.trim() === "") {
       setTitleError("Please enter a title");
       return;
     }
 
-    addTicket({
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-    });
-    router.push("/");
+    setTitleError("");
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description,
+          priority,
+        }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        if (response.status === 400 && data?.error === "Please enter a title") {
+          setTitleError(data.error);
+        } else {
+          setSubmitError(
+            typeof data?.error === "string"
+              ? data.error
+              : "Could not create ticket. Please try again.",
+          );
+        }
+        return;
+      }
+
+      router.push("/");
+    } catch (error) {
+      console.error("Failed to create ticket:", error);
+      setSubmitError("Could not create ticket. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -127,11 +158,16 @@ export default function NewTicketPage() {
             </select>
           </div>
 
+          {submitError && (
+            <p className="mt-5 text-sm text-red-600">{submitError}</p>
+          )}
+
           <button
             type="submit"
-            className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            disabled={submitting}
+            className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
           >
-            Submit
+            {submitting ? "Submitting..." : "Submit"}
           </button>
         </form>
       </main>

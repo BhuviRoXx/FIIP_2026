@@ -1,19 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import StatusBadge from "@/components/status-badge";
-import { useTickets } from "@/components/tickets-provider";
-import type { TicketStatus } from "@/lib/tickets";
+import type { Ticket, TicketStatus } from "@/lib/tickets";
 
 type StatusFilter = "All" | TicketStatus;
 
 const statusFilters: StatusFilter[] = ["All", "Open", "In progress", "Closed"];
 
 export default function Home() {
-  const { tickets } = useTickets();
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadTickets() {
+      setLoading(true);
+      setLoadError("");
+
+      try {
+        const response = await fetch("/api/tickets", { cache: "no-store" });
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(data?.error || "Could not load tickets.");
+        }
+
+        if (!cancelled) {
+          setTickets(Array.isArray(data?.tickets) ? data.tickets : []);
+        }
+      } catch (error) {
+        console.error("Failed to load tickets:", error);
+        if (!cancelled) {
+          setLoadError("Could not load tickets. Please refresh and try again.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadTickets();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const search = query.trim().toLowerCase();
   const filteredTickets = tickets.filter((ticket) => {
@@ -74,56 +112,70 @@ export default function Home() {
           </label>
         </div>
 
-        <p className="mt-4 text-sm font-medium text-neutral-700">
-          {filteredTickets.length}{" "}
-          {filteredTickets.length === 1 ? "ticket" : "tickets"}
-        </p>
-
-        {filteredTickets.length > 0 ? (
-          <div className="mt-2 overflow-hidden rounded-lg border border-neutral-200 bg-white">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-white text-neutral-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
-                  <th className="px-4 py-3 font-medium">Title</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Priority</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTickets.map((ticket) => (
-                  <tr
-                    key={ticket.id}
-                    className="border-t border-neutral-200 first:border-t-0 hover:bg-neutral-50"
-                  >
-                    <td className="px-4 py-3 text-neutral-600">{ticket.id}</td>
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/tickets/${ticket.id}`}
-                        className="font-medium text-neutral-900 hover:text-blue-600 hover:underline"
-                      >
-                        {ticket.title}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={ticket.status} />
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-neutral-600 ${
-                        ticket.priority === "High" ? "font-bold" : ""
-                      }`}
-                    >
-                      {ticket.priority}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {loading ? (
+          <div className="mt-4 rounded-lg border border-neutral-200 bg-white px-4 py-6 text-center text-sm text-neutral-600">
+            Loading tickets...
+          </div>
+        ) : loadError ? (
+          <div className="mt-4 rounded-lg border border-neutral-200 bg-white px-4 py-6 text-center text-sm text-red-600">
+            {loadError}
           </div>
         ) : (
-          <div className="mt-2 rounded-lg border border-neutral-200 bg-white px-4 py-6 text-center text-sm text-neutral-600">
-            No tickets match your search
-          </div>
+          <>
+            <p className="mt-4 text-sm font-medium text-neutral-700">
+              {filteredTickets.length}{" "}
+              {filteredTickets.length === 1 ? "ticket" : "tickets"}
+            </p>
+
+            {filteredTickets.length > 0 ? (
+              <div className="mt-2 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead className="border-b border-neutral-200 bg-white text-neutral-600">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">ID</th>
+                      <th className="px-4 py-3 font-medium">Title</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-4 py-3 font-medium">Priority</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTickets.map((ticket) => (
+                      <tr
+                        key={ticket.id}
+                        className="border-t border-neutral-200 first:border-t-0 hover:bg-neutral-50"
+                      >
+                        <td className="px-4 py-3 text-neutral-600">
+                          {ticket.id}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link
+                            href={`/tickets/${ticket.id}`}
+                            className="font-medium text-neutral-900 hover:text-blue-600 hover:underline"
+                          >
+                            {ticket.title}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={ticket.status} />
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-neutral-600 ${
+                            ticket.priority === "High" ? "font-bold" : ""
+                          }`}
+                        >
+                          {ticket.priority}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="mt-2 rounded-lg border border-neutral-200 bg-white px-4 py-6 text-center text-sm text-neutral-600">
+                No tickets match your search
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
