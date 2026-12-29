@@ -9,7 +9,6 @@ export function getSupabase() {
 
   const url = process.env.SUPABASE_URL;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
-  console.log("hi",url, secretKey)
 
   if (!url || !secretKey) {
     throw new Error("Missing SUPABASE_URL or SUPABASE_SECRET_KEY");
