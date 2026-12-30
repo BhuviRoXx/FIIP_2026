@@ -49,6 +49,11 @@ function TicketDetails({ params }: TicketPageProps) {
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
 
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState<TicketPriority | null>(null);
+  const [suggestMessage, setSuggestMessage] = useState("");
+  const [suggestError, setSuggestError] = useState("");
+
   const [replyBody, setReplyBody] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [replyMessage, setReplyMessage] = useState("");
@@ -65,6 +70,9 @@ function TicketDetails({ params }: TicketPageProps) {
       setReplies([]);
       setSaveMessage("");
       setSaveError("");
+      setSuggestion(null);
+      setSuggestMessage("");
+      setSuggestError("");
       setReplyMessage("");
       setReplyWarning("");
       setReplyError("");
@@ -171,6 +179,58 @@ function TicketDetails({ params }: TicketPageProps) {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSuggest() {
+    setSuggesting(true);
+    setSuggestion(null);
+    setSuggestMessage("");
+    setSuggestError("");
+
+    try {
+      const response = await fetch(`/api/tickets/${id}/suggest`, {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setSuggestError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not get an AI suggestion.",
+        );
+        return;
+      }
+
+      if (
+        data?.priority === "Low" ||
+        data?.priority === "Medium" ||
+        data?.priority === "High"
+      ) {
+        setSuggestion(data.priority);
+      } else {
+        setSuggestError("The AI response did not include a valid priority.");
+      }
+    } catch (error) {
+      console.error("Failed to get AI suggestion:", error);
+      setSuggestError("Could not get an AI suggestion. Please try again.");
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
+  function handleUseSuggestion() {
+    if (!suggestion) {
+      return;
+    }
+
+    setPriority(suggestion);
+    setSuggestMessage(
+      `Priority set to ${suggestion}. Click Save changes to save it.`,
+    );
+    setSuggestion(null);
+    setSuggestError("");
   }
 
   async function handleReply(event: FormEvent<HTMLFormElement>) {
@@ -364,6 +424,46 @@ function TicketDetails({ params }: TicketPageProps) {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="mt-4 border-t border-neutral-200 pt-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSuggest}
+                disabled={suggesting || saving}
+                className="rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-60"
+              >
+                {suggesting ? "Thinking..." : "Suggest"}
+              </button>
+              {suggestion && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm text-neutral-700">
+                    Suggested priority:{" "}
+                    <span className="font-bold text-neutral-900">
+                      {suggestion}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleUseSuggestion}
+                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    Use
+                  </button>
+                </div>
+              )}
+            </div>
+            {suggestMessage && (
+              <p className="mt-3 text-sm text-green-700" role="status">
+                {suggestMessage}
+              </p>
+            )}
+            {suggestError && (
+              <p className="mt-3 text-sm text-red-600" role="alert">
+                {suggestError}
+              </p>
+            )}
           </div>
 
           {saveMessage && (
