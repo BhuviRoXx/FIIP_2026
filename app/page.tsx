@@ -69,12 +69,20 @@ export default function Home() {
       <main className="mx-auto w-full max-w-3xl px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold text-neutral-900">Support Desk</h1>
-          <Link
-            href="/tickets/new"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            New Ticket
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/settings"
+              className="rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50"
+            >
+              Settings
+            </Link>
+            <Link
+              href="/tickets/new"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              New Ticket
+            </Link>
+          </div>
         </div>
         <p className="mt-2 text-sm text-neutral-600">
           Report problems with college facilities and track their progress.
