@@ -11,3 +11,15 @@ export type Ticket = {
   assigned_to: number | null;
   created_at: string;
 };
+
+export type User = {
+  id: number;
+  name: string;
+};
+
+export type Reply = {
+  id: number;
+  ticket_id: number;
+  body: string;
+  created_at: string;
+};
